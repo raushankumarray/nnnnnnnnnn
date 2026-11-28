@@ -119,28 +119,6 @@ export function MainOverview() {
                   ))}
                 </div>
 
-                {/* Feature Teaser */}
-                <div className="p-8 bg-foreground text-white">
-                  <div className="flex items-center gap-4 mb-6">
-                    <div className="w-12 h-12 rounded-2xl bg-primary flex items-center justify-center shadow-lg shadow-primary/20">
-                      <Zap className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <h4 className="font-headline font-black text-lg italic">NPB Media Lab</h4>
-                      <p className="text-slate-400 text-xs font-bold uppercase tracking-widest">Optimization Engine</p>
-                    </div>
-                  </div>
-                  <div className="bg-white/5 rounded-2xl p-5 border border-white/10 space-y-4">
-                    <div className="flex items-center gap-3">
-                      <Zap className="w-4 h-4 text-primary" />
-                      <p className="text-sm font-black uppercase tracking-widest text-slate-200">Predictive Maintenance</p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <ShieldCheck className="w-4 h-4 text-secondary" />
-                      <p className="text-sm font-black uppercase tracking-widest text-slate-200">Auto-Scaling Security</p>
-                    </div>
-                  </div>
-                </div>
               </CardContent>
             </Card>
 

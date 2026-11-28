@@ -34,7 +34,8 @@ import {
   History,
   CheckCircle2,
   Clock,
-  ShieldCheck
+  ShieldCheck,
+  Package
 } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -67,6 +68,21 @@ export default function ProfilePage() {
     return query(collection(db, "jobApplications"), where("userId", "==", user.uid));
   }, [user, db]);
   const { data: applications, isLoading: isAppsLoading } = useCollection(appsQuery);
+
+  // Fetch customer orders
+  const ordersQuery = useMemoFirebase(() => {
+    if (!user || !db) return null;
+    return query(collection(db, "orders"), where("userId", "==", user.uid));
+  }, [user, db]);
+  const { data: orders } = useCollection(ordersQuery);
+
+  const sortedOrders = [...(orders || [])].sort(
+    (a: any, b: any) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+  );
+  const verifiedOrders = sortedOrders.filter(
+    (o: any) => o.paymentStatus === "success" && o.orderStatus === "confirmed"
+  );
+  const pendingOrders = sortedOrders.filter((o: any) => o.paymentStatus === "pending");
 
   if (isUserLoading || isProfileLoading) {
     return (
@@ -251,9 +267,143 @@ export default function ProfilePage() {
               <span className="flex items-center gap-4 text-xl font-headline font-black italic">
                 <History className="w-6 h-6 text-primary" /> UPI Payment History
               </span>
-              <ArrowRight className="w-6 h-6 text-slate-300 group-hover:text-primary group-hover:translate-x-2 transition-all" />
+              <div className="flex items-center gap-3">
+                <Badge className="bg-primary text-white border-none font-black">{sortedOrders.length}</Badge>
+                <ArrowRight className="w-6 h-6 text-slate-300 group-hover:text-primary group-hover:translate-x-2 transition-all" />
+              </div>
             </Button>
           </Link>
+        </div>
+
+        {/* Verified Purchased Products Section */}
+        <div className="space-y-6 animate-in fade-in slide-in-from-bottom duration-700 delay-300">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h2 className="text-3xl font-headline font-black italic text-slate-900 flex items-center gap-3">
+                <ShoppingBag className="w-7 h-7 text-emerald-600" />
+                Verified <span className="text-emerald-600">Products & Modules</span>
+              </h2>
+              <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                Active purchases verified by administration
+              </p>
+            </div>
+            {pendingOrders.length > 0 && (
+              <Badge className="bg-amber-100 text-amber-800 border border-amber-200 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest w-fit">
+                <Clock className="w-3.5 h-3.5 mr-1.5 inline" />
+                {pendingOrders.length} {pendingOrders.length === 1 ? "Order" : "Orders"} Awaiting Verification
+              </Badge>
+            )}
+          </div>
+
+          {verifiedOrders.length > 0 ? (
+            <div className="grid grid-cols-1 gap-6">
+              {verifiedOrders.map((order: any) => (
+                <Card
+                  key={order.id}
+                  className="border-2 border-emerald-100 bg-white shadow-xl rounded-[2.5rem] overflow-hidden"
+                >
+                  <CardContent className="p-8 space-y-6">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <span className="text-xl font-headline font-black italic text-slate-900">
+                            Order #{order.orderId || order.id}
+                          </span>
+                          <Badge className="bg-emerald-600 text-white border-none text-[9px] font-black uppercase tracking-widest px-3 py-1">
+                            <CheckCircle2 className="w-3 h-3 mr-1 inline" /> Verified & Active
+                          </Badge>
+                        </div>
+                        <p className="text-xs font-medium text-muted-foreground">
+                          Verified on{" "}
+                          {new Date(order.confirmedAt || order.createdAt).toLocaleDateString("en-IN", {
+                            day: "numeric",
+                            month: "long",
+                            year: "numeric",
+                          })}
+                          {order.utrNumber ? ` • UTR: ${order.utrNumber}` : ""}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <div className="text-left sm:text-right">
+                          <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                            Total Paid
+                          </p>
+                          <p className="text-2xl font-headline font-black text-emerald-600">
+                            ₹{Number(order.totalAmount || 0).toLocaleString("en-IN")}
+                          </p>
+                        </div>
+                        <Link href={`/checkout/order-confirmed?orderId=${order.orderId || order.id}`} prefetch={false}>
+                          <Button
+                            variant="outline"
+                            className="rounded-full h-11 px-5 border-emerald-200 text-emerald-700 hover:bg-emerald-600 hover:text-white font-black uppercase text-[10px] tracking-widest"
+                          >
+                            Receipt <ExternalLink className="w-3.5 h-3.5 ml-1.5" />
+                          </Button>
+                        </Link>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {Array.isArray(order.items) &&
+                        order.items.map((item: any, idx: number) => (
+                          <div
+                            key={idx}
+                            className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-4"
+                          >
+                            <div className="flex items-center gap-3">
+                              <div className="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                                <Package className="w-5 h-5" />
+                              </div>
+                              <div>
+                                <p className="font-headline font-black text-slate-900">{item.title}</p>
+                                <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                                  Qty: {item.quantity}
+                                </p>
+                              </div>
+                            </div>
+                            <p className="font-black text-slate-800 tabular-nums">
+                              ₹{(Number(item.price) * Number(item.quantity)).toLocaleString("en-IN")}
+                            </p>
+                          </div>
+                        ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <Card className="border-2 border-dashed border-slate-200 bg-white/70 rounded-[2.5rem] shadow-none">
+              <CardContent className="p-10 text-center space-y-4">
+                <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mx-auto">
+                  <ShoppingBag className="w-8 h-8 text-slate-400" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-xl font-headline font-black italic text-slate-800">
+                    {pendingOrders.length > 0 ? "Payment Under Admin Review" : "No Verified Products Yet"}
+                  </h3>
+                  <p className="text-sm text-muted-foreground max-w-md mx-auto">
+                    {pendingOrders.length > 0
+                      ? "Your payment has been marked and logged. Once verified by our admin team, your purchased products will appear here."
+                      : "Products you purchase via UPI will appear here as soon as our admin verifies your payment."}
+                  </p>
+                </div>
+                <div className="flex justify-center gap-3 pt-2">
+                  <Link href="/products" prefetch={false}>
+                    <Button className="rounded-full px-6 bg-primary text-white font-black uppercase text-[10px] tracking-widest h-11">
+                      Explore Products
+                    </Button>
+                  </Link>
+                  {pendingOrders.length > 0 && (
+                    <Link href="/payment-history" prefetch={false}>
+                      <Button variant="outline" className="rounded-full px-6 font-black uppercase text-[10px] tracking-widest h-11">
+                        Track Payment Status
+                      </Button>
+                    </Link>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </div>
       </div>
 

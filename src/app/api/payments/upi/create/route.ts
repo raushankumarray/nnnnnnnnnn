@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const merchantUpiId = process.env.MERCHANT_UPI_ID?.trim() || "pay@npbmedia";
+    const merchantUpiId = "8877300114m@pnb";
     const orderId = `ORD-${Date.now().toString(36).toUpperCase()}-${crypto
       .randomBytes(2)
       .toString("hex")

@@ -13,7 +13,8 @@ import {
   ArrowRight, 
   ShieldAlert,
   Loader2,
-  Users
+  Users,
+  ShoppingBag
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -37,7 +38,14 @@ export default function AdminDashboard() {
   }, [db]);
   const { data: enquiries, isLoading: isInquiriesLoading } = useCollection(inquiriesQuery);
 
-  if (isMeetingsLoading || isInquiriesLoading) {
+  // Fetch Orders for Stats
+  const ordersQuery = useMemoFirebase(() => {
+    if (!db) return null;
+    return collection(db, "orders");
+  }, [db]);
+  const { data: orders, isLoading: isOrdersLoading } = useCollection(ordersQuery);
+
+  if (isMeetingsLoading || isInquiriesLoading || isOrdersLoading) {
     return (
       <div className="min-h-[calc(100vh-73px)] flex items-center justify-center bg-slate-950">
         <Loader2 className="w-10 h-10 animate-spin text-primary" />
@@ -55,6 +63,12 @@ export default function AdminDashboard() {
   const enquiryStats = {
     total: enquiries?.length || 0,
     new: enquiries?.filter(e => !e.status || e.status === 'new').length || 0,
+  };
+
+  const orderStats = {
+    total: orders?.length || 0,
+    pending: orders?.filter(o => o.paymentStatus === 'pending').length || 0,
+    verified: orders?.filter(o => o.paymentStatus === 'success' && o.orderStatus === 'confirmed').length || 0,
   };
 
   return (
@@ -148,6 +162,44 @@ export default function AdminDashboard() {
           </Link>
         </Card>
       </div>
+
+      {/* Customer Orders & Payment Verification */}
+      <Card className="bg-slate-900/60 border-slate-800 border-2 rounded-[3rem] overflow-hidden group">
+        <CardContent className="p-10 flex flex-col md:flex-row items-center justify-between gap-10">
+          <div className="space-y-6 text-center md:text-left">
+            <div className="space-y-2">
+              <h3 className="text-3xl font-headline font-black italic text-white uppercase tracking-tighter">
+                Product <span className="text-primary">Orders & Verification</span>
+              </h3>
+              <p className="text-slate-400 text-sm font-medium">
+                Review customer UPI payments and activate verified product purchases on customer profiles.
+              </p>
+            </div>
+            <div className="flex flex-wrap justify-center md:justify-start gap-8">
+              <div>
+                <p className="text-[9px] font-black uppercase tracking-widest text-slate-500 mb-1">Total Orders</p>
+                <p className="text-3xl font-headline font-black text-white">{orderStats.total}</p>
+              </div>
+              <div>
+                <p className="text-[9px] font-black uppercase tracking-widest text-slate-500 mb-1">Pending Verify</p>
+                <p className="text-3xl font-headline font-black text-amber-400">{orderStats.pending}</p>
+              </div>
+              <div>
+                <p className="text-[9px] font-black uppercase tracking-widest text-slate-500 mb-1">Verified Active</p>
+                <p className="text-3xl font-headline font-black text-emerald-400">{orderStats.verified}</p>
+              </div>
+            </div>
+            <Link href="/admin/orders" className="inline-block">
+              <Button className="rounded-full px-8 bg-primary hover:bg-white hover:text-black transition-all font-black uppercase text-[10px] tracking-widest h-12">
+                Open Order Verification <ArrowRight className="ml-2 w-4 h-4" />
+              </Button>
+            </Link>
+          </div>
+          <div className="w-40 h-40 bg-emerald-500/5 rounded-[2.5rem] border border-emerald-500/10 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-700">
+            <ShoppingBag className="w-20 h-20 text-emerald-500 opacity-50" />
+          </div>
+        </CardContent>
+      </Card>
 
       <div className="pt-10 flex justify-center border-t border-slate-800/50">
         <p className="text-[9px] font-black text-slate-600 uppercase tracking-[0.4em]">NPB Media Infrastructure v4.5.0 | Secure Protocol Established</p>

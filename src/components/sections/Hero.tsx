@@ -2,7 +2,7 @@
 
 import React from "react";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Sparkles, Cpu, Target, Zap } from "lucide-react";
+import { ArrowRight, Cpu, Target, Zap } from "lucide-react";
 import Link from "next/link";
 
 export function Hero() {
@@ -15,11 +15,6 @@ export function Hero() {
       
       <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-2 gap-12 items-center relative z-10">
         <div className="space-y-8 animate-in fade-in slide-in-from-left duration-1000">
-          <div className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-primary/20 border-2 border-primary/40 text-primary text-sm font-black tracking-widest uppercase shadow-lg shadow-primary/20">
-            <Sparkles className="w-4 h-4" />
-            NPB Media Lab
-          </div>
-          
           <h1 className="text-5xl lg:text-7xl font-headline font-black leading-[1] tracking-tighter">
             Architecting the <span className="text-primary italic drop-shadow-sm">Future</span> of <span className="text-gradient">Digital Success</span>
           </h1>

@@ -1,12 +1,10 @@
 import crypto from "crypto";
 
-// Ephemeral per-process fallback secret if UPI_GATEWAY_SECRET env var is not configured.
-// Never hardcoded to a static literal.
+// Ephemeral per-process signing key (no external env var required).
 const EPHEMERAL_FALLBACK_KEY = crypto.randomBytes(32).toString("hex");
 
 function getSigningSecret(): string {
-  const configured = process.env.UPI_GATEWAY_SECRET?.trim();
-  return configured && configured.length >= 16 ? configured : EPHEMERAL_FALLBACK_KEY;
+  return EPHEMERAL_FALLBACK_KEY;
 }
 
 export interface SignedPaymentPayload {

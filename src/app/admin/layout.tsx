@@ -58,6 +58,7 @@ export default function AdminLayout({
 
   const navItems = [
     { label: "Dashboard", href: "/admin" },
+    { label: "Orders", href: "/admin/orders" },
     { label: "Enquiry", href: "/admin/enquiries" },
     { label: "Schedule Meetings", href: "/admin/meetings" },
     { label: "Career", href: "/admin/careers" },
