@@ -105,6 +105,7 @@ export default function SuperAdminDashboard() {
   };
 
   const toggleCompanyStatus = (id: string, current: string) => {
+    if (!db) return;
     const newStatus = current === 'active' ? 'disabled' : 'active';
     updateDocumentNonBlocking(doc(db, "companies", id), { status: newStatus });
     toast({ title: "Status Transition", description: `Node status changed to ${newStatus.toUpperCase()}` });
@@ -228,7 +229,7 @@ export default function SuperAdminDashboard() {
                         <Button onClick={() => { setEditingCompany(comp); setFormData(comp); setIsModalOpen(true); }} variant="ghost" size="icon" className="h-8 w-8 rounded-lg hover:bg-slate-800">
                           <Edit3 className="w-4 h-4 text-primary" />
                         </Button>
-                        <Button onClick={() => deleteDocumentNonBlocking(doc(db, "companies", comp.id))} variant="ghost" size="icon" className="h-8 w-8 rounded-lg hover:bg-rose-500/10 text-rose-500">
+                        <Button onClick={() => db && deleteDocumentNonBlocking(doc(db, "companies", comp.id))} variant="ghost" size="icon" className="h-8 w-8 rounded-lg hover:bg-rose-500/10 text-rose-500">
                           <Trash2 className="w-4 h-4" />
                         </Button>
                       </div>

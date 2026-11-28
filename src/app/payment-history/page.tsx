@@ -18,7 +18,11 @@ import {
   ShieldCheck,
   Receipt,
   Smartphone,
+  Download,
+  Truck,
+  FolderKanban,
 } from "lucide-react";
+import { downloadPaymentReceiptPdf } from "@/lib/receipt-pdf";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useUser, useFirestore, useCollection, useMemoFirebase } from "@/firebase";
@@ -384,11 +388,19 @@ export default function PaymentHistoryPage() {
                           </div>
 
                           {isConfirmed ? (
-                            <Link href={`/checkout/order-confirmed?orderId=${encodeURIComponent(order.orderId)}`}>
-                              <Button className="rounded-xl h-11 px-5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
-                                <Receipt className="w-4 h-4 mr-2" /> Order Receipt
+                            <div className="flex flex-wrap gap-2">
+                              <Button
+                                onClick={() => downloadPaymentReceiptPdf(order)}
+                                className="rounded-xl h-11 px-5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                              >
+                                <Download className="w-4 h-4 mr-2" /> Download Bill
                               </Button>
-                            </Link>
+                              <Link href={`/checkout/order-confirmed?orderId=${encodeURIComponent(order.orderId)}`}>
+                                <Button variant="outline" className="rounded-xl h-11 px-4 border-emerald-200 text-emerald-700 font-bold">
+                                  <Receipt className="w-4 h-4 mr-1.5" /> View Receipt
+                                </Button>
+                              </Link>
+                            </div>
                           ) : (
                             <div className="flex flex-wrap gap-2">
                               {!isFailed && (
@@ -442,6 +454,22 @@ export default function PaymentHistoryPage() {
                           </p>
                         )}
                       </div>
+
+                      {(order.projectStage || order.courierPartner || order.dispatchStatus) && (
+                        <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-4 text-xs">
+                          {order.projectStage && (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary font-bold">
+                              <FolderKanban className="w-3.5 h-3.5" /> Project: {order.projectStage} ({Number(order.projectProgress || 0)}%)
+                            </span>
+                          )}
+                          {(order.courierPartner || order.dispatchStatus) && (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 font-bold">
+                              <Truck className="w-3.5 h-3.5" /> {order.courierPartner || "Courier"} · {order.dispatchStatus || "Dispatched"}
+                              {order.trackingNumber ? ` (AWB: ${order.trackingNumber})` : ""}
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </CardContent>
                   </Card>
                 );

@@ -43,7 +43,7 @@ export default function AdminNotificationsPage() {
   const { toast } = useToast();
 
   // System Settings Refs
-  const systemRef = useMemoFirebase(() => doc(db, "settings", "system"), [db]);
+  const systemRef = useMemoFirebase(() => (db ? doc(db, "settings", "system") : null), [db]);
   const { data: systemSettings, isLoading } = useDoc(systemRef);
 
   // Fetch Maintenance History

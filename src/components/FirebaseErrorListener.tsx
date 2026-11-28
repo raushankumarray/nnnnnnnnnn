@@ -30,9 +30,9 @@ export function FirebaseErrorListener() {
     };
   }, []);
 
-  // On re-render, if an error exists in state, throw it.
+  // Log permission diagnostics without crashing the entire UI tree.
   if (error) {
-    throw error;
+    return null;
   }
 
   // This component renders nothing.

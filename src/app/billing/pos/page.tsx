@@ -155,7 +155,7 @@ export default function BillingPOSPage() {
   };
 
   const saveInvoice = (status: 'pending' | 'finalized') => {
-    if (!merchant || cart.length === 0 || !customerInfo.name) {
+    if (!db || !merchant || cart.length === 0 || !customerInfo.name) {
       toast({ variant: "destructive", title: "Validation Error", description: "Customer name and at least one item are required." });
       return;
     }
@@ -500,7 +500,9 @@ export default function BillingPOSPage() {
                       setCustomerInfo({ name: inv.customerName, phone: inv.customerPhone, address: inv.customerAddress, gstNo: inv.gstNo });
                       setCart(inv.items);
                       setBillType(inv.type);
-                      deleteDocumentNonBlocking(doc(db, "merchants", merchant.id, "invoices", inv.id));
+                      if (db) {
+                        deleteDocumentNonBlocking(doc(db, "merchants", merchant.id, "invoices", inv.id));
+                      }
                       toast({ title: "Session Restored", description: "Draft moved back to active terminal." });
                     }}
                     variant="ghost" 

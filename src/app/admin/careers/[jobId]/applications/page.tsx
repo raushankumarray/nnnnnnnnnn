@@ -78,7 +78,7 @@ export default function AdminJobApplicationsPage() {
   const [hiringForm, setHiringContext] = useState<any>({});
 
   // Fetch job details
-  const jobRef = useMemoFirebase(() => jobId ? doc(db, "careers", jobId) : null, [db, jobId]);
+  const jobRef = useMemoFirebase(() => (db && jobId ? doc(db, "careers", jobId) : null), [db, jobId]);
   const { data: job } = useDoc(jobRef);
 
   // Fetch applications

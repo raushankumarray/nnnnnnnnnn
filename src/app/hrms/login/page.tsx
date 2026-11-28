@@ -26,6 +26,11 @@ export default function HrmsLoginPage() {
     setIsLoading(true);
 
     try {
+      if (!db) {
+        toast({ variant: "destructive", title: "Database Unavailable", description: "Please wait a moment and try again." });
+        setIsLoading(false);
+        return;
+      }
       const q = query(
         collection(db, "hrms_users"),
         where("username", "==", username),

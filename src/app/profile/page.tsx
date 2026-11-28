@@ -35,8 +35,14 @@ import {
   CheckCircle2,
   Clock,
   ShieldCheck,
-  Package
+  Package,
+  Download,
+  Truck,
+  FolderKanban,
+  Copy
 } from "lucide-react";
+import { downloadPaymentReceiptPdf } from "@/lib/receipt-pdf";
+import { useToast } from "@/hooks/use-toast";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import {
@@ -51,9 +57,11 @@ import { Badge } from "@/components/ui/badge";
 export default function ProfilePage() {
   const { user, isUserLoading } = useUser();
   const db = useFirestore();
+  const { toast } = useToast();
   const [isAddressOpen, setIsAddressOpen] = useState(false);
   const [isDocsOpen, setIsDocsOpen] = useState(false);
   const [isAppsOpen, setIsAppsOpen] = useState(false);
+  const [orderTab, setOrderTab] = useState<"all" | "verified" | "pending">("all");
 
   // Fetch basic profile
   const profileRef = useMemoFirebase(() => {
@@ -275,135 +283,350 @@ export default function ProfilePage() {
           </Link>
         </div>
 
-        {/* Verified Purchased Products Section */}
+        {/* Unified Orders, Projects & Delivery Tracker Section */}
         <div className="space-y-6 animate-in fade-in slide-in-from-bottom duration-700 delay-300">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1">
               <h2 className="text-3xl font-headline font-black italic text-slate-900 flex items-center gap-3">
                 <ShoppingBag className="w-7 h-7 text-emerald-600" />
-                Verified <span className="text-emerald-600">Products & Modules</span>
+                Orders, Projects & <span className="text-emerald-600">Live Tracking</span>
               </h2>
               <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                Active purchases verified by administration
+                Download payment bills, track project progress & monitor courier dispatches
               </p>
             </div>
-            {pendingOrders.length > 0 && (
-              <Badge className="bg-amber-100 text-amber-800 border border-amber-200 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest w-fit">
-                <Clock className="w-3.5 h-3.5 mr-1.5 inline" />
-                {pendingOrders.length} {pendingOrders.length === 1 ? "Order" : "Orders"} Awaiting Verification
-              </Badge>
-            )}
+
+            <div className="flex items-center gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200 w-fit">
+              {(
+                [
+                  { key: "all", label: `All (${sortedOrders.length})` },
+                  { key: "verified", label: `Verified (${verifiedOrders.length})` },
+                  { key: "pending", label: `Pending (${pendingOrders.length})` },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setOrderTab(tab.key)}
+                  className={cn(
+                    "px-3.5 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all",
+                    orderTab === tab.key
+                      ? "bg-slate-900 text-white"
+                      : "text-slate-500 hover:text-slate-900"
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {verifiedOrders.length > 0 ? (
-            <div className="grid grid-cols-1 gap-6">
-              {verifiedOrders.map((order: any) => (
-                <Card
-                  key={order.id}
-                  className="border-2 border-emerald-100 bg-white shadow-xl rounded-[2.5rem] overflow-hidden"
-                >
-                  <CardContent className="p-8 space-y-6">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-3">
-                          <span className="text-xl font-headline font-black italic text-slate-900">
-                            Order #{order.orderId || order.id}
-                          </span>
-                          <Badge className="bg-emerald-600 text-white border-none text-[9px] font-black uppercase tracking-widest px-3 py-1">
-                            <CheckCircle2 className="w-3 h-3 mr-1 inline" /> Verified & Active
-                          </Badge>
-                        </div>
-                        <p className="text-xs font-medium text-muted-foreground">
-                          Verified on{" "}
-                          {new Date(order.confirmedAt || order.createdAt).toLocaleDateString("en-IN", {
-                            day: "numeric",
-                            month: "long",
-                            year: "numeric",
-                          })}
-                          {order.utrNumber ? ` • UTR: ${order.utrNumber}` : ""}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-4">
-                        <div className="text-left sm:text-right">
-                          <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                            Total Paid
-                          </p>
-                          <p className="text-2xl font-headline font-black text-emerald-600">
-                            ₹{Number(order.totalAmount || 0).toLocaleString("en-IN")}
-                          </p>
-                        </div>
-                        <Link href={`/checkout/order-confirmed?orderId=${order.orderId || order.id}`} prefetch={false}>
-                          <Button
-                            variant="outline"
-                            className="rounded-full h-11 px-5 border-emerald-200 text-emerald-700 hover:bg-emerald-600 hover:text-white font-black uppercase text-[10px] tracking-widest"
-                          >
-                            Receipt <ExternalLink className="w-3.5 h-3.5 ml-1.5" />
-                          </Button>
-                        </Link>
-                      </div>
-                    </div>
+          {(() => {
+            const visibleOrders =
+              orderTab === "verified"
+                ? verifiedOrders
+                : orderTab === "pending"
+                ? pendingOrders
+                : sortedOrders;
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {Array.isArray(order.items) &&
-                        order.items.map((item: any, idx: number) => (
-                          <div
-                            key={idx}
-                            className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-4"
-                          >
-                            <div className="flex items-center gap-3">
-                              <div className="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
-                                <Package className="w-5 h-5" />
-                              </div>
-                              <div>
-                                <p className="font-headline font-black text-slate-900">{item.title}</p>
-                                <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                                  Qty: {item.quantity}
-                                </p>
-                              </div>
-                            </div>
-                            <p className="font-black text-slate-800 tabular-nums">
-                              ₹{(Number(item.price) * Number(item.quantity)).toLocaleString("en-IN")}
-                            </p>
-                          </div>
-                        ))}
+            const dispatchSteps = ["Packed", "Dispatched", "In Transit", "Out for Delivery", "Delivered"];
+
+            if (visibleOrders.length === 0) {
+              return (
+                <Card className="border-2 border-dashed border-slate-200 bg-white/70 rounded-[2.5rem] shadow-none">
+                  <CardContent className="p-10 text-center space-y-4">
+                    <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mx-auto">
+                      <ShoppingBag className="w-8 h-8 text-slate-400" />
+                    </div>
+                    <div className="space-y-1">
+                      <h3 className="text-xl font-headline font-black italic text-slate-800">
+                        {pendingOrders.length > 0
+                          ? "Payment Under Admin Review"
+                          : "No Orders or Projects Yet"}
+                      </h3>
+                      <p className="text-sm text-muted-foreground max-w-md mx-auto">
+                        {pendingOrders.length > 0
+                          ? "Your payment has been logged. Once verified by Admin, your downloadable receipt, project progress, and courier dispatch status will appear here."
+                          : "Products and projects you purchase via UPI will appear here with real-time progress and courier tracking."}
+                      </p>
+                    </div>
+                    <div className="flex justify-center gap-3 pt-2">
+                      <Link href="/products" prefetch={false}>
+                        <Button className="rounded-full px-6 bg-primary text-white font-black uppercase text-[10px] tracking-widest h-11">
+                          Explore Products
+                        </Button>
+                      </Link>
                     </div>
                   </CardContent>
                 </Card>
-              ))}
-            </div>
-          ) : (
-            <Card className="border-2 border-dashed border-slate-200 bg-white/70 rounded-[2.5rem] shadow-none">
-              <CardContent className="p-10 text-center space-y-4">
-                <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mx-auto">
-                  <ShoppingBag className="w-8 h-8 text-slate-400" />
-                </div>
-                <div className="space-y-1">
-                  <h3 className="text-xl font-headline font-black italic text-slate-800">
-                    {pendingOrders.length > 0 ? "Payment Under Admin Review" : "No Verified Products Yet"}
-                  </h3>
-                  <p className="text-sm text-muted-foreground max-w-md mx-auto">
-                    {pendingOrders.length > 0
-                      ? "Your payment has been marked and logged. Once verified by our admin team, your purchased products will appear here."
-                      : "Products you purchase via UPI will appear here as soon as our admin verifies your payment."}
-                  </p>
-                </div>
-                <div className="flex justify-center gap-3 pt-2">
-                  <Link href="/products" prefetch={false}>
-                    <Button className="rounded-full px-6 bg-primary text-white font-black uppercase text-[10px] tracking-widest h-11">
-                      Explore Products
-                    </Button>
-                  </Link>
-                  {pendingOrders.length > 0 && (
-                    <Link href="/payment-history" prefetch={false}>
-                      <Button variant="outline" className="rounded-full px-6 font-black uppercase text-[10px] tracking-widest h-11">
-                        Track Payment Status
-                      </Button>
-                    </Link>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          )}
+              );
+            }
+
+            return (
+              <div className="grid grid-cols-1 gap-6">
+                {visibleOrders.map((order: any) => {
+                  const isConfirmed =
+                    order.paymentStatus === "success" && order.orderStatus === "confirmed";
+                  const isFailed = order.paymentStatus === "failed";
+                  const currentDispatchIdx = dispatchSteps.indexOf(order.dispatchStatus || "");
+
+                  return (
+                    <Card
+                      key={order.id}
+                      className={cn(
+                        "border-2 bg-white shadow-xl rounded-[2.5rem] overflow-hidden",
+                        isConfirmed
+                          ? "border-emerald-100"
+                          : isFailed
+                          ? "border-red-100"
+                          : "border-amber-100"
+                      )}
+                    >
+                      <CardContent className="p-8 space-y-6">
+                        {/* Order Header + Download Receipt Actions */}
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-3">
+                              <span className="text-xl font-headline font-black italic text-slate-900">
+                                Order #{order.orderId || order.id}
+                              </span>
+                              <Badge
+                                className={cn(
+                                  "border-none text-[9px] font-black uppercase tracking-widest px-3 py-1",
+                                  isConfirmed
+                                    ? "bg-emerald-600 text-white"
+                                    : isFailed
+                                    ? "bg-red-600 text-white"
+                                    : "bg-amber-500 text-black"
+                                )}
+                              >
+                                {isConfirmed ? (
+                                  <>
+                                    <CheckCircle2 className="w-3 h-3 mr-1 inline" /> Verified & Active
+                                  </>
+                                ) : isFailed ? (
+                                  "Payment Failed"
+                                ) : (
+                                  <>
+                                    <Clock className="w-3 h-3 mr-1 inline" /> Pending Verification
+                                  </>
+                                )}
+                              </Badge>
+                            </div>
+                            <p className="text-xs font-medium text-muted-foreground">
+                              {isConfirmed ? "Verified on " : "Placed on "}
+                              {new Date(order.confirmedAt || order.createdAt).toLocaleDateString("en-IN", {
+                                day: "numeric",
+                                month: "long",
+                                year: "numeric",
+                              })}
+                              {order.utrNumber ? ` • UTR: ${order.utrNumber}` : ""}
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-3">
+                            <div className="text-left sm:text-right mr-2">
+                              <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                                Total Amount
+                              </p>
+                              <p className="text-2xl font-headline font-black text-emerald-600">
+                                ₹{Number(order.totalAmount || 0).toLocaleString("en-IN")}
+                              </p>
+                            </div>
+
+                            {isConfirmed && (
+                              <>
+                                <Button
+                                  onClick={() => downloadPaymentReceiptPdf(order)}
+                                  className="rounded-full h-11 px-5 bg-emerald-600 hover:bg-emerald-700 text-white font-black uppercase text-[10px] tracking-widest"
+                                >
+                                  <Download className="w-3.5 h-3.5 mr-1.5" /> Download Bill (PDF)
+                                </Button>
+                                <Link
+                                  href={`/checkout/order-confirmed?orderId=${encodeURIComponent(
+                                    order.orderId || order.id
+                                  )}`}
+                                  prefetch={false}
+                                >
+                                  <Button
+                                    variant="outline"
+                                    className="rounded-full h-11 px-4 border-emerald-200 text-emerald-700 hover:bg-emerald-600 hover:text-white font-black uppercase text-[10px] tracking-widest"
+                                  >
+                                    Receipt <ExternalLink className="w-3.5 h-3.5 ml-1.5" />
+                                  </Button>
+                                </Link>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Purchased Items */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {Array.isArray(order.items) &&
+                            order.items.map((item: any, idx: number) => (
+                              <div
+                                key={idx}
+                                className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-4"
+                              >
+                                <div className="flex items-center gap-3">
+                                  <div className="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                                    <Package className="w-5 h-5" />
+                                  </div>
+                                  <div>
+                                    <p className="font-headline font-black text-slate-900">{item.title}</p>
+                                    <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                                      Qty: {item.quantity}
+                                    </p>
+                                  </div>
+                                </div>
+                                <p className="font-black text-slate-800 tabular-nums">
+                                  ₹{(Number(item.price) * Number(item.quantity)).toLocaleString("en-IN")}
+                                </p>
+                              </div>
+                            ))}
+                        </div>
+
+                        {/* Project Progress Tracking Block */}
+                        {order.projectStage && (
+                          <div className="p-5 rounded-3xl bg-blue-50/70 border border-blue-100 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                              <div className="flex items-center gap-2">
+                                <FolderKanban className="w-5 h-5 text-blue-600" />
+                                <span className="text-xs font-black uppercase tracking-widest text-blue-900">
+                                  Project Progress: {order.projectStage}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-3">
+                                <Badge className="bg-blue-600 text-white border-none font-black">
+                                  {Number(order.projectProgress || 0)}% Complete
+                                </Badge>
+                                {order.projectUrl && (
+                                  <a
+                                    href={order.projectUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-xs font-black text-blue-700 hover:underline inline-flex items-center gap-1"
+                                  >
+                                    View Build <ExternalLink className="w-3.5 h-3.5" />
+                                  </a>
+                                )}
+                              </div>
+                            </div>
+                            <div className="w-full h-3 bg-white rounded-full overflow-hidden border border-blue-100">
+                              <div
+                                className="h-full bg-gradient-to-r from-blue-500 to-emerald-500 rounded-full transition-all duration-500"
+                                style={{
+                                  width: `${Math.min(100, Math.max(0, Number(order.projectProgress || 0)))}%`,
+                                }}
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Courier Dispatch Tracking Block */}
+                        {(order.courierPartner || order.dispatchStatus) && (
+                          <div className="p-5 rounded-3xl bg-purple-50/70 border border-purple-100 space-y-4">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                              <div className="flex items-center gap-2">
+                                <Truck className="w-5 h-5 text-purple-600" />
+                                <span className="text-xs font-black uppercase tracking-widest text-purple-950">
+                                  Courier Dispatch: {order.courierPartner || "Partner Assigned"}
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                {order.trackingNumber && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      navigator.clipboard.writeText(order.trackingNumber);
+                                      toast({
+                                        title: "Tracking ID Copied",
+                                        description: order.trackingNumber,
+                                      });
+                                    }}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white border border-purple-200 text-xs font-mono font-bold text-purple-900 hover:bg-purple-100"
+                                  >
+                                    AWB: {order.trackingNumber} <Copy className="w-3 h-3" />
+                                  </button>
+                                )}
+                                {order.estimatedDelivery && (
+                                  <Badge className="bg-white text-purple-800 border border-purple-200 font-bold text-[10px]">
+                                    ETA: {order.estimatedDelivery}
+                                  </Badge>
+                                )}
+                                {order.trackingUrl && (
+                                  <a
+                                    href={order.trackingUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-xs font-black text-purple-700 hover:underline inline-flex items-center gap-1 ml-1"
+                                  >
+                                    Track Parcel <ExternalLink className="w-3.5 h-3.5" />
+                                  </a>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* 5-Step Courier Stepper */}
+                            <div className="grid grid-cols-5 gap-2 pt-1">
+                              {dispatchSteps.map((step, sIdx) => {
+                                const completed = currentDispatchIdx >= sIdx;
+                                return (
+                                  <div key={step} className="space-y-1.5 text-center">
+                                    <div
+                                      className={cn(
+                                        "h-2 rounded-full transition-all",
+                                        completed ? "bg-purple-600" : "bg-purple-200/70"
+                                      )}
+                                    />
+                                    <p
+                                      className={cn(
+                                        "text-[9px] font-black uppercase tracking-wider leading-tight",
+                                        completed ? "text-purple-900" : "text-slate-400"
+                                      )}
+                                    >
+                                      {step}
+                                    </p>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Process & Dispatch Timeline */}
+                        {Array.isArray(order.trackingTimeline) && order.trackingTimeline.length > 0 && (
+                          <div className="pt-2 space-y-2.5">
+                            <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                              Live Activity Timeline
+                            </p>
+                            <div className="space-y-2 border-l-2 border-slate-200 pl-4">
+                              {order.trackingTimeline.slice(0, 5).map((ev: any, eIdx: number) => (
+                                <div key={eIdx} className="text-xs space-y-0.5">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span className="font-bold text-slate-900">{ev.title}</span>
+                                    <span className="text-[10px] font-mono text-slate-400">
+                                      {new Date(ev.timestamp).toLocaleString("en-IN")}
+                                    </span>
+                                  </div>
+                                  {ev.stage && (
+                                    <p className="text-[11px] font-bold text-primary">{ev.stage}</p>
+                                  )}
+                                  {ev.note && (
+                                    <p className="text-slate-600">{ev.note}</p>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            );
+          })()}
         </div>
       </div>
 

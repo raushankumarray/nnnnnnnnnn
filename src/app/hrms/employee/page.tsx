@@ -127,6 +127,7 @@ export default function EmployeeDashboard() {
       };
 
       if (type === 'in') {
+        if (!db) return;
         addDocumentNonBlocking(collection(db, "attendance"), {
           userId: session.id,
           companyId: session.companyId,

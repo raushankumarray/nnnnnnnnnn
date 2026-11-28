@@ -121,8 +121,9 @@ export default function OpportunitiesPage() {
       return;
     }
 
+    if (!db || !user || !selectedJob) return;
     setIsSubmitting(true);
-    const appId = `${user!.uid}_${selectedJob.id}`;
+    const appId = `${user.uid}_${selectedJob.id}`;
     
     // Complete Snapshot includes ALL profile details and documents
     setDocumentNonBlocking(doc(db, "jobApplications", appId), {

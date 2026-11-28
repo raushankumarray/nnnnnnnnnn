@@ -47,7 +47,9 @@ export function Navbar() {
 
   const handleSignOut = async () => {
     try {
-      await signOut(auth);
+      if (auth) {
+        await signOut(auth);
+      }
       setIsMobileMenuOpen(false);
       router.push("/");
     } catch (error) {
